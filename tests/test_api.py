@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +9,6 @@ import main
 @pytest.fixture()
 def client():
     original_posts = [post.copy() for post in main.posts]
-    main.posts[:] = [post.copy() for post in original_posts]
     with TestClient(main.app) as test_client:
         yield test_client
     main.posts[:] = original_posts
@@ -35,7 +34,7 @@ def test_create_post_assigns_next_id_and_current_date(client):
     assert response.status_code == 201
     created = response.json()
     assert created["id"] == 3
-    assert created["date_posted"] == date.today().isoformat()
+    assert created["date_posted"] == datetime.now(timezone.utc).date().isoformat()
 
 
 def test_get_post_returns_matching_post(client):
