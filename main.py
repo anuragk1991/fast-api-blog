@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import FastAPI, Request, HTTPException, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -57,7 +59,7 @@ def create_post(post: PostCreate):
         "author": post.author,
         "title": post.title,
         "content": post.content,
-        "date_posted": "April 23, 2025",
+        "date_posted": date.today().strftime("%B %d, %Y").replace(" 0", " "),
     }
     posts.append(new_post)
     return new_post
