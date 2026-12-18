@@ -58,3 +58,27 @@ def test_create_post_rejects_empty_title(client):
     )
 
     assert response.status_code == 422
+
+
+def test_list_posts_supports_limit_and_offset(client):
+    response = client.get("/api/posts", params={"offset": 1, "limit": 1})
+
+    assert response.status_code == 200
+    assert [post["id"] for post in response.json()] == [2]
+
+
+def test_list_posts_returns_empty_page_past_end(client):
+    response = client.get("/api/posts", params={"offset": 20})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"offset": -1}, {"limit": 0}, {"limit": 101}],
+)
+def test_list_posts_rejects_invalid_pagination(client, params):
+    response = client.get("/api/posts", params=params)
+
+    assert response.status_code == 422

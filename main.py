@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Request, HTTPException, status
+from fastapi import FastAPI, Request, HTTPException, Query, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
@@ -44,8 +44,12 @@ def post_page(request: Request, post_id: int):
 	raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
 
 @app.get("/api/posts", response_model=list[PostResponse])
-def get_posts():
-    return posts
+def get_posts(
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    """Return a bounded page of posts using zero-based offset pagination."""
+    return posts[offset : offset + limit]
 
 @app.post(
     "/api/posts",
