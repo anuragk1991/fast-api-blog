@@ -14,7 +14,7 @@ templates = Jinja2Templates(directory="templates")
 
 posts: list[dict] = [
 	{
-		"id": 1,
+		"id":  1,
 		"title": "First Post",
 		"content": "A test post whith some description",
 		"author": "Anurag",
@@ -47,9 +47,21 @@ def post_page(request: Request, post_id: int):
 def get_posts(
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
+    author: str | None = Query(default=None, min_length=1, max_length=50),
 ):
-    """Return a bounded page of posts using zero-based offset pagination."""
-    return posts[offset : offset + limit]
+    """Return a bounded page of posts, optionally filtered by author.
+
+    Author matching is case-insensitive; pagination is applied after filtering.
+    """
+    matching_posts = posts
+    if author is not None:
+        normalized_author = author.casefold()
+        matching_posts = [
+            post for post in posts
+            if post["author"].casefold() == normalized_author
+        ]
+
+    return matching_posts[offset : offset + limit]
 
 @app.post(
     "/api/posts",
