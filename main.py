@@ -14,7 +14,7 @@ templates = Jinja2Templates(directory="templates")
 
 posts: list[dict] = [
 	{
-		"id":  1,
+		"id": 1,
 		"title": "First Post",
 		"content": "A test post whith some description",
 		"author": "Anurag",
