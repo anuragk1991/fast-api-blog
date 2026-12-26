@@ -83,7 +83,7 @@ def get_posts(
 
     page = matching_posts[offset : offset + limit]
     representation = json.dumps(
-        page, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+        page, ensure_ascii=False, separators=(",", ":")
     ).encode("utf-8")
     etag = f'"{hashlib.sha256(representation).hexdigest()}"'
     headers = {"ETag": etag, "Cache-Control": "no-cache"}
