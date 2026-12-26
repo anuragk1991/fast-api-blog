@@ -1,6 +1,8 @@
+import hashlib
+import json
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, Request, HTTPException, Query, status
+from fastapi import FastAPI, Request, HTTPException, Query, Response, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.templating import Jinja2Templates
@@ -30,10 +32,29 @@ posts: list[dict] = [
 
 ]
 
+
+def _matches_if_none_match(header: str | None, etag: str) -> bool:
+    """Apply the weak comparison required for GET If-None-Match validators."""
+    if not header:
+        return False
+
+    for candidate in header.split(","):
+        candidate = candidate.strip()
+        if candidate == "*":
+            return True
+        if candidate.startswith("W/"):
+            candidate = candidate[2:].strip()
+        if candidate == etag:
+            return True
+
+    return False
+
+
 @app.get("/posts", include_in_schema=False)
 @app.get("/", include_in_schema=False)
 def home(request: Request):
     return templates.TemplateResponse(request, "home.html", {"posts": posts, "title": "Home"})
+
 
 @app.get("/posts/{post_id}", include_in_schema=False)
 def post_page(request: Request, post_id: int):
@@ -43,16 +64,15 @@ def post_page(request: Request, post_id: int):
 			return templates.TemplateResponse(request, "post.html", {"post":post, "title": title})
 	raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Post not found")
 
+
 @app.get("/api/posts", response_model=list[PostResponse])
 def get_posts(
+    request: Request,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     author: str | None = Query(default=None, min_length=1, max_length=50),
 ):
-    """Return a bounded page of posts, optionally filtered by author.
-
-    Author matching is case-insensitive; pagination is applied after filtering.
-    """
+    """Return a bounded page of posts with a revalidatable representation."""
     matching_posts = posts
     if author is not None:
         normalized_author = author.casefold()
@@ -61,7 +81,18 @@ def get_posts(
             if post["author"].casefold() == normalized_author
         ]
 
-    return matching_posts[offset : offset + limit]
+    page = matching_posts[offset : offset + limit]
+    representation = json.dumps(
+        page, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+    ).encode("utf-8")
+    etag = f'"{hashlib.sha256(representation).hexdigest()}"'
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+
+    if _matches_if_none_match(request.headers.get("if-none-match"), etag):
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+
+    return JSONResponse(content=page, headers=headers)
+
 
 @app.post(
     "/api/posts",
