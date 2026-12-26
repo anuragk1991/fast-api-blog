@@ -82,3 +82,51 @@ def test_list_posts_rejects_invalid_pagination(client, params):
     response = client.get("/api/posts", params=params)
 
     assert response.status_code == 422
+
+
+def test_list_posts_returns_etag_and_revalidates_matching_request(client):
+    initial = client.get("/api/posts")
+
+    assert initial.status_code == 200
+    etag = initial.headers["etag"]
+    assert initial.headers["cache-control"] == "no-cache"
+
+    revalidated = client.get("/api/posts", headers={"If-None-Match": etag})
+
+    assert revalidated.status_code == 304
+    assert revalidated.content == b""
+    assert revalidated.headers["etag"] == etag
+
+
+def test_list_posts_accepts_weak_if_none_match_validator(client):
+    initial = client.get("/api/posts")
+    weak_etag = f'W/{initial.headers["etag"]}'
+
+    response = client.get("/api/posts", headers={"If-None-Match": weak_etag})
+
+    assert response.status_code == 304
+
+
+def test_list_posts_accepts_wildcard_if_none_match(client):
+    response = client.get("/api/posts", headers={"If-None-Match": "*"})
+
+    assert response.status_code == 304
+
+
+def test_list_posts_etag_changes_when_representation_changes(client):
+    initial = client.get("/api/posts")
+
+    created = client.post(
+        "/api/posts",
+        json={
+            "title": "A new post",
+            "content": "Changes the collection representation",
+            "author": "Portfolio",
+        },
+    )
+
+    updated = client.get("/api/posts")
+
+    assert created.status_code == 201
+    assert updated.status_code == 200
+    assert updated.headers["etag"] != initial.headers["etag"]
